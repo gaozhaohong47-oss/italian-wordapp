@@ -1,0 +1,16 @@
+{
+  "name": "意大利语拆词器",
+  "short_name": "意语拆词",
+  "description": "把意大利语单词拆成前缀、词根和后缀，并用中文解释，可离线使用。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f6b3c",
+  "lang": "zh-CN",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

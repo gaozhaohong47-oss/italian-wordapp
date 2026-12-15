@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>意大利语拆词器</title>
+<meta name="claude:search" content="一个意大利语单词拆解工具：输入意大利语单词，页面把它分成前缀、词根和后缀，用中文解释每一部分，并一步步展示派生过程和每个中间词的意思，附带意汉词典的完整释义、重音、同根词和动词变位还原。内置约 6.5 万词的离线词库，可添加到手机主屏幕离线使用。也叫意大利语词根词缀分析器、构词查词器。">
+<meta name="theme-color" content="#0f6b3c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="意语拆词">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111312);--ink:light-dark(#151716,#eff1ee);--mute:light-dark(#5a5f5c,#a6aca8);--line:light-dark(#e2e5e2,#2a2f2c);--card:light-dark(#f4f6f3,#1a1d1b);--brand:#0f6b3c;--pre:light-dark(#1f4fd1,#2f5be0);--root:light-dark(#c8341f,#c8341f);--suf:#b37400;--link:#7d827f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,4vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+h1,h2{font-family:Literata,Georgia,serif;line-height:1.05;margin:0}
+button,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-top:6px solid var(--brand);border-bottom:1px solid var(--line);padding-top:max(22px,env(safe-area-inset-top,0px))}
+header h1{font-size:clamp(30px,5vw,46px)}
+header p{color:var(--mute);margin:.5em 0 0;max-width:64ch}
+form{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+#q{flex:1 1 240px;font-size:20px;padding:12px 16px;border:2px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink);font-family:Literata,Georgia,serif}
+#q:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--pre);outline-offset:2px}
+#go{min-height:52px;padding:0 26px;border:0;border-radius:10px;background:var(--brand);color:#fff;font-weight:700;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.chips span{color:var(--mute);font-size:14px}
+.chip{min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);cursor:pointer;font-family:Literata,Georgia,serif;font-size:15px}
+.chip:hover{border-color:var(--ink)}
+.acc{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.acc button{min-width:40px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer;font-family:Literata,Georgia,serif;font-size:18px}
+#load{font-size:14px;color:var(--mute);margin-top:10px}
+#dl{display:none;margin-top:10px;min-height:40px;padding:0 14px;border:1px solid var(--brand);border-radius:8px;background:var(--bg);color:var(--brand);cursor:pointer;font-weight:500}
+</style>
+<header class="band"><div class="wrap">
+<h1>意大利语拆词器</h1>
+<p>输入意大利语单词，看它由哪些前缀、词根和后缀构成，每一步派生出了什么词、是什么意思。动词变位、名词复数也能还原成原形再拆。</p>
+<form id="f" autocomplete="off">
+<input id="q" type="text" placeholder="输入意大利语单词，比如 imprevedibile" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="意大利语单词">
+<button id="go" type="submit">拆解</button>
+</form>
+<div class="acc" id="acc" aria-label="插入重音字母"></div>
+<div class="chips" id="ex"><span>试试：</span></div>
+<div class="chips" id="hist"></div>
+<div id="load">正在加载词库……</div>
+<button id="dl" type="button">下载全部词库到本机，断网也能用（约 23MB）</button>
+</div></header>
+
+<style>
+#stage{background:var(--card);border-bottom:1px solid var(--line)}
+.head{display:flex;gap:8px 14px;align-items:baseline;flex-wrap:wrap}
+.head b{font-family:Literata,Georgia,serif;font-size:clamp(28px,4vw,40px)}
+.head .ph{color:var(--mute);font-size:17px}
+.tag{font-size:13px;padding:2px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute);background:var(--bg)}
+.tr{margin:8px 0 0;font-size:17px;max-width:70ch}
+.note{margin-top:8px;font-size:15px;color:var(--mute)}
+.note button{border:0;background:none;color:var(--pre);text-decoration:underline;cursor:pointer;padding:0;font:inherit}
+.word{display:flex;flex-wrap:wrap;gap:6px 4px;margin:22px 0 6px}
+.seg{display:flex;flex-direction:column;flex:0 1 auto}
+.seg .t{font-family:Literata,Georgia,serif;font-weight:700;font-size:clamp(32px,7vw,74px);line-height:1.05;padding:6px 10px 10px;border-radius:10px 10px 0 0;color:#fff}
+.seg.p .t{background:var(--pre)}.seg.r .t{background:var(--root)}.seg.s .t{background:var(--suf)}.seg.l .t{background:var(--link)}
+.seg .l{border-top:4px solid;padding:8px 10px 0;max-width:15em}
+.seg.p .l{border-color:var(--pre)}.seg.r .l{border-color:var(--root)}.seg.s .l{border-color:var(--suf)}.seg.l .l{border-color:var(--link)}
+.seg .k{font-size:13px;color:var(--mute)}
+.seg .m{font-weight:700;font-size:17px}
+.seg .o{font-size:14px;color:var(--mute)}
+.literal{margin-top:20px;font-size:18px}
+.literal em{font-style:normal;font-weight:700}
+.status{margin-top:12px;color:var(--mute);font-size:15px}
+.status:empty{display:none}
+</style>
+<section id="stage" class="band" aria-live="polite"><div class="wrap">
+<div class="head" id="head"></div>
+<div class="tr" id="tr"></div>
+<div class="note" id="note"></div>
+<div class="word" id="word"></div>
+<div class="literal" id="literal"></div>
+<div class="status" id="status"></div>
+</div></section>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(24px,4vw,48px)}
+h2{font-size:clamp(23px,3vw,29px);margin-bottom:14px}
+ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 18px 44px}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:14px;font-weight:700}
+ol.steps li:not(:last-child)::after{content:"";position:absolute;left:14px;top:32px;bottom:2px;width:2px;background:var(--line)}
+ol.steps button{border:0;background:none;padding:0;color:var(--pre);font-family:Literata,Georgia,serif;font-weight:700;font-size:17px;cursor:pointer;text-decoration:underline}
+.fam{margin-bottom:18px}
+.fam h3{font-size:15px;margin:0 0 8px;font-weight:500;color:var(--mute)}
+.fam h3 b{color:var(--ink);font-family:Literata,Georgia,serif;font-size:17px}
+.rel{display:flex;flex-wrap:wrap;gap:8px}
+.rel button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);cursor:pointer;font-family:Literata,Georgia,serif;font-size:16px}
+.rel button:hover{border-color:var(--ink)}
+details{margin-top:32px;border-top:1px solid var(--line);padding-top:20px}
+summary{cursor:pointer;font-family:Literata,Georgia,serif;font-size:clamp(21px,2.6vw,26px);font-weight:700;min-height:44px}
+#full{white-space:pre-line;font-size:16px;max-width:72ch;margin-top:10px}
+#ai{margin-top:32px;border-top:1px solid var(--line);padding-top:24px}
+#ai[hidden]{display:none}
+#ask{min-height:46px;padding:0 20px;border:2px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink);font-weight:700;cursor:pointer}
+#ask:disabled{opacity:.5;cursor:wait}
+#story{font-size:17px;max-width:66ch;margin:14px 0 0;white-space:pre-line}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:28px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute);padding-bottom:max(24px,env(safe-area-inset-bottom,0px))}
+footer p{margin:.4em 0;max-width:82ch}
+footer a{color:inherit}
+</style>
+<section class="band"><div class="wrap">
+<div class="grid">
+<div><h2>构词过程</h2><ol class="steps" id="steps"></ol></div>
+<div><h2>同根词</h2><div id="fams"></div></div>
+</div>
+<details id="det"><summary>完整释义与例句</summary><div id="full"></div></details>
+<div id="ai" hidden>
+<h2>词源故事</h2>
+<button id="ask" type="button">请 Claude 讲讲这个词的由来</button>
+<p id="story"></p>
+</div>
+<div class="legend"><span><i style="background:var(--pre)"></i>前缀</span><span><i style="background:var(--root)"></i>词根（原词）</span><span><i style="background:var(--suf)"></i>后缀</span></div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+<p>数据来源：中文释义、例句和重音来自用户提供的《意汉汉意词典》（MDX 版，109,907 条，由志愿者和网友汇编）；派生构词和词形变化来自 <a href="https://github.com/kbatsuren/MorphyNet">MorphyNet</a>（Batsuren、Bella、Giunchiglia，2021，基于维基词典，CC BY-SA 3.0）和 <a href="https://github.com/unimorph/ita">UniMorph</a>（CC BY-SA 3.0）；标“专家标注”的构词链来自 DerIvaTario（Talamo、Celata、Bertinetto，2016，比萨高等师范学校，经 Universal Derivations 1.1 收录，CC BY-SA 4.0），优先采用；前缀和后缀的中文释义由 Claude 编写。</p>
+<p>构词过程按“原词 + 词缀”逐层展示，词根显示的是原词的词典形式，和单词里的拼写可能略有不同。标“推测”的拆法是按前缀规则推出的，仅供参考。</p>
+</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const EX=['imprevedibile','sopravvivenza','disoccupazione','lavoratore','scontento','velocemente','telefonista','mangiavano'];
+const ACC=['à','è','é','ì','ò','ó','ù'];
+const KIND={p:'前缀',r:'词根（原词）',s:'后缀',l:'未识别',c:'转类'};
+const disp=f=>String(f).split('#')[0];
+let M=null,G={},T=[];const W={},F={};
+let PL=[];
+
+const fk=c=>/^[a-z]$/.test(c)?c:'x'+c.codePointAt(0);
+async function getJSON(path){
+  if(window.IT_DATA){return window.IT_DATA[path]||{}}
+  const r=await fetch('data/'+path);if(!r.ok)throw new Error(r.status);return r.json();
+}
+function shard(store,dir,c){
+  const k=fk(c);if(!store[k])store[k]=getJSON(dir+'/'+k+'.json').catch(()=>({}));return store[k];
+}
+const rec=async w=>w?(await shard(W,'w',w[0]))[w]:null;
+const form=async w=>w?(await shard(F,'f',w[0]))[w]:null;
+const info=(t,f)=>{const v=M[t+':'+f];return v?{zh:v[0],origin:v[1],ex:v[2]||[]}:{zh:'',origin:'',ex:[]}};
+const gloss=w=>G[w]||(M['r:'+w]&&M['r:'+w][0])||'';
+const mean=s=>String(s||'').split(/\s*★★?\s*/).map(x=>x.trim()).filter(x=>x&&!/^\[[^\]]*\]$/.test(x)).slice(0,6).join('；');
+
+function chainOf(m){
+  const parts=m.split('|');const root=parts[0];
+  const steps=parts.slice(1).map(s=>{const [k,x]=s.split('>');return {t:k[0],a:k.slice(2),x}});
+  return {root,steps};
+}
+function segHTML(t,f,zh,origin){
+  const shown=t==='p'?disp(f)+'-':t==='s'?'-'+disp(f):f;
+  return `<div class="seg ${t}"><div class="t">${esc(shown)}</div><div class="l"><div class="k">${KIND[t]}</div><div class="m">${esc(zh||'—')}</div>${origin?`<div class="o">${esc(origin)}</div>`:''}</div></div>`;
+}
+
+let cur=null;
+function render(w,r,note,guessNote){
+  const ch=r&&r.m?chainOf(r.m):null;
+  cur={w,r,ch};
+  $('head').innerHTML=`<b>${esc(r&&r.k||w)}</b>${r&&r.a?`<span class="ph">重音：${esc(r.a)}</span>`:''}${r&&r.v?'<span class="tag">专家标注</span>':r&&r.m&&!r.g?'<span class="tag">自动构词数据</span>':''}${r&&r.g?'<span class="tag">含推测</span>':''}`;
+  $('tr').textContent=r?mean(r.s)||firstLine(r.d):(G[w]||'');
+  $('note').innerHTML=note||'';
+  if(ch){
+    const pre=ch.steps.filter(s=>s.t==='p').reverse(),suf=ch.steps.filter(s=>s.t==='s');const isQ=ch.root[0]==='?';
+    const rootTxt=ch.root==='?'?'?':ch.root==='?p'?'?':ch.root;
+    const rootZh=ch.root==='?'?'原词现在已不单独使用':ch.root==='?p'?'与一组同源词共用的词干':gloss(ch.root);
+    $('word').innerHTML=pre.map(s=>{const i=info('p',s.a);return segHTML('p',s.a,i.zh,i.origin)}).join('')
+      +segHTML('r',rootTxt,rootZh,r.bt||'')
+      +suf.map(s=>{const i=info('s',s.a);return segHTML('s',s.a,i.zh,i.origin)}).join('');
+    const lit=[...pre.map(s=>info('p',s.a).zh),isQ?'?':gloss(ch.root),...suf.map(s=>info('s',s.a).zh)].map(z=>String(z).replace(/^（[^）]*）/,'').split(/[；、（]/)[0]||'…');
+    $('literal').innerHTML=`字面意思：<em>${esc(lit.join(' + '))}</em>`;
+    let prev=isQ?'':ch.root;
+    const li=[isQ?(ch.root==='?'?'这个词的原词在现代意大利语里已经不单独使用了，但词缀仍然清楚可辨。':'这个词的词干只出现在一组同源词里，本身不单独成词。')
+      :`从原词 <button type="button" data-w="${esc(ch.root)}">${esc(ch.root)}</button>（${esc(gloss(ch.root)||'—')}）开始${r.bt?'，构词时用的是它的'+esc(r.bt):''}。`];
+    ch.steps.forEach((s,k)=>{
+      const i=info(s.t,s.a);const aff=s.t==='p'?disp(s.a)+'-':'-'+disp(s.a);
+      const head=s.t==='c'?`转类：${esc(i.zh||'改变词性')}`:`${s.t==='p'?'加前缀':'加后缀'} ${esc(aff)}（${esc(i.zh||'—')}）`;
+      const nextC=ch.steps[k+1]&&ch.steps[k+1].t==='c';
+      let tail;
+      if(s.x)tail=`${prev?esc(prev)+' ':''}变成 <button type="button" data-w="${esc(s.x)}">${esc(s.x)}</button>（${esc(G[s.x]||'—')}）。`;
+      else tail=nextC?'，和下一步同时发生（单独加前缀或单独转类都不成词）。':'，中间形式不是常用词，词典没有收录。';
+      li.push(head+(s.x?'，':'')+tail);
+      if(s.x)prev=s.x;
+    });
+    $('steps').innerHTML=li.map(x=>`<li>${x}</li>`).join('');
+    const keys=[...(isQ?[]:[['r',ch.root]]),...ch.steps.filter(s=>s.t!=='c').map(s=>[s.t,s.a])];const seen=new Set();
+    $('fams').innerHTML=keys.filter(([t,f])=>!seen.has(t+f)&&seen.add(t+f)).map(([t,f])=>{
+      const ex=info(t,f).ex.filter(x=>x!==w).slice(0,8);if(!ex.length)return '';
+      const shown=t==='p'?disp(f)+'-':t==='s'?'-'+disp(f):f;
+      return `<div class="fam"><h3>${t==='r'?'由':'含'} <b>${esc(shown)}</b> ${t==='r'?'派生的词':'的词'}</h3><div class="rel">${ex.map(x=>`<button type="button" data-w="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
+    }).join('')||'<p style="color:var(--mute)">没有找到同根词。</p>';
+    $('status').textContent=guessNote||(r.g?'构词链中有一步是按前缀规则推测的，仅供参考。':'');
+  }else{
+    $('word').innerHTML=r?segHTML('r',w,mean(r.s).split('；')[0],''):'';
+    $('literal').innerHTML='';
+    $('steps').innerHTML=r?'<li>这个词在构词数据里没有派生记录，可能本身就是基础词，或者来自外语借词。</li>':'';
+    const fam=M['r:'+w];
+    $('fams').innerHTML=fam&&fam[2].length?`<div class="fam"><h3>由 <b>${esc(w)}</b> 派生的词</h3><div class="rel">${fam[2].filter(x=>x!==w).slice(0,10).map(x=>`<button type="button" data-w="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`:'<p style="color:var(--mute)">没有找到派生词。</p>';
+    $('status').textContent=guessNote||'';
+  }
+  const full=r&&r.d?r.d:'';
+  $('det').hidden=!full;$('full').textContent=full;
+  $('story').textContent='';$('ai').hidden=!sample||!r;
+}
+const firstLine=d=>String(d||'').split('\n').find(l=>l&&!/^[★\[(]|^(agg|s\.|v\.|avv)/.test(l))||'';
+
+async function lookup(raw,quiet){
+  let w=String(raw||'').trim().toLowerCase().replace(/[’`´]/g,"'").replace(/\s+/g,' ');
+  if(!w){$('status').textContent='请输入一个意大利语单词。';return}
+  $('q').value=w;if(!quiet)remember(w);
+  if(!M){$('status').textContent='词库还在加载，请稍候。';return}
+  let r=await rec(w),note='';
+  if(r&&r.see&&!r.s&&!r.d){const sw=r.see;const t=await rec(sw.toLowerCase());if(t){note=`标准写法是 <button type="button" data-w="${esc(sw)}">${esc(sw)}</button>，下面按它显示。`;r=t;w=sw.toLowerCase()}}
+  if(!r){
+    const plain=w.normalize('NFD').replace(/[̀-ͯ]/g,'');
+    const cands=[plain];
+    if(/[aeiou]$/.test(plain))for(const a of ACC)if(a.normalize('NFD')[0]===plain.slice(-1))cands.push(plain.slice(0,-1)+a);
+    for(const c of cands){if(c!==w){const t=await rec(c);if(t){r=t;note=`按 <b>${esc(c)}</b> 查到（注意重音或拼写）。`;w=c;break}}}
+  }
+  if(!r){
+    const f=await form(w);
+    if(f){const t=await rec(f[0]);if(t){note=`<b>${esc(w)}</b> 是 <button type="button" data-w="${esc(f[0])}">${esc(f[0])}</button> 的 ${esc(T[f[1]]||'变化形式')}。下面按原形拆解。`;r=t;w=f[0]}}
+  }
+  if(!r){
+    for(const p of PL){if(w.startsWith(p)&&w.length-p.length>=4){const b=w.slice(p.length);const t=await rec(b);
+      if(t){const fake={k:w,m:(t.m||b)+'|p:'+p+'>'+w,g:1};G[w]=G[w]||'';render(w,fake,`词典里没有 ${esc(w)}，按前缀推测为 ${esc(p)}- + <button type="button" data-w="${esc(b)}">${esc(b)}</button>。`,'这个词不在词典里，拆法是推测的，仅供参考。');return}}}
+    const SG=[['mente',['e','o','']],['issimo',['o','e']],['issima',['o','e']],['issimi',['o','e']],['issime',['o','e']]];
+    for(const [suf,ends] of SG){if(w.endsWith(suf)&&w.length-suf.length>=3){let st=w.slice(0,-suf.length);
+      const bases=suf==='mente'?(st.endsWith('a')?[st.slice(0,-1)+'o',st]:[st+'e',st]):ends.map(e=>st+e);
+      for(const b of bases){const t=await rec(b);if(t){const sfx=suf.startsWith('issim')?'issimo':'mente';
+        render(w,{k:w,m:(t.m||b)+'|s:'+sfx+'>'+w,g:1},`词典里没有 ${esc(w)}，按后缀推测为 <button type="button" data-w="${esc(b)}">${esc(b)}</button> + -${sfx}。`,'这个词不在词典里，拆法是推测的，仅供参考。');return}}}}
+    render(w,null,'','词典里没有找到这个词，检查一下拼写，或者试试它的原形。');return;
+  }
+  render(w,r,note);
+}
+
+// Claude 词源故事（在 Claude 里打开时可用）
+let sample=null;
+(window.claude?.use?window.claude.use('sample').catch(()=>null):Promise.resolve(null)).then(s=>{sample=s;if(cur&&cur.r)$('ai').hidden=!s});
+const stories={};
+$('ask').addEventListener('click',async()=>{
+  if(!cur||!sample)return;const w=cur.w;
+  if(stories[w]){$('story').textContent=stories[w];return}
+  const chain=cur.ch?[cur.ch.root,...cur.ch.steps.map(s=>(s.t==='p'?'+'+s.a+'- → ':'+-'+s.a+' → ')+s.x)].join(' '):w;
+  $('ask').disabled=true;$('story').textContent='Claude 正在整理词源……';
+  try{
+    const res=await sample(`你是意大利语词源老师，给中文母语的学习者讲解。单词：${w}。中文释义：${mean(cur.r&&cur.r.s)||'未知'}。构词数据给出的派生链：${chain}。
+请用中文写 3 到 5 句话，讲这个词的由来：它最终来自拉丁语（或其他语言）的哪个词、原义是什么、各部分怎样组合成今天的意思、意思有没有变化；如果有对应的英语同源词，顺带提一个。若派生链有不准确的地方，最后用一句话指出。只输出这段话，不要标题、列表或 Markdown。`,{onText:({text})=>{$('story').textContent=text},modelTier:'default'});
+    if(cur.w===w){stories[w]=res.text;$('story').textContent=res.text}
+  }catch(e){$('story').textContent=e?.code==='not_granted'?'没有获得调用 Claude 的许可，离线词库不受影响。':e?.code==='rate_limited'?'请求太频繁，稍等一会儿再试。':'这次没拿到回答，可以再点一次。'}
+  finally{$('ask').disabled=false}
+});
+
+$('acc').innerHTML=ACC.map(a=>`<button type="button" data-a="${a}" aria-label="输入 ${a}">${a}</button>`).join('');
+$('acc').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const q=$('q');const s=q.selectionStart??q.value.length,t=q.selectionEnd??s;q.value=q.value.slice(0,s)+b.dataset.a+q.value.slice(t);q.focus();q.setSelectionRange(s+1,s+1)});
+$('ex').insertAdjacentHTML('beforeend',EX.map(w=>`<button type="button" class="chip" data-w="${w}">${w}</button>`).join(''));
+let hist=[];try{hist=JSON.parse(localStorage.getItem('itwd-hist')||'[]')}catch(e){}
+function drawHist(){$('hist').innerHTML=hist.length?'<span>最近查过：</span>'+hist.map(w=>`<button type="button" class="chip" data-w="${esc(w)}">${esc(w)}</button>`).join(''):''}
+function remember(w){hist=[w,...hist.filter(x=>x!==w)].slice(0,12);try{localStorage.setItem('itwd-hist',JSON.stringify(hist))}catch(e){}drawHist()}
+drawHist();
+$('f').addEventListener('submit',e=>{e.preventDefault();lookup($('q').value)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b){lookup(b.dataset.w);window.scrollTo({top:0,behavior:'smooth'})}});
+
+// 手机 App 版：离线缓存
+const LETTERS='abcdefghijklmnopqrstuvwxyz'.split('');
+async function downloadAll(){
+  const files=[...LETTERS.map(c=>'data/w/'+c+'.json'),'data/w/x232.json',...LETTERS.map(c=>'data/f/'+c+'.json')];
+  const btn=$('dl');btn.disabled=true;let done=0;
+  for(const f of files){try{await fetch(f)}catch(e){}done++;btn.textContent=`正在下载词库…… ${Math.round(done/files.length*100)}%`}
+  btn.textContent='词库已全部保存到本机，断网也能查词';try{localStorage.setItem('itwd-offline','1')}catch(e){}
+}
+if(!window.IT_DATA&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!/claude\.ai|claudeusercontent/.test(location.hostname)){
+  navigator.serviceWorker.register('sw.js').then(()=>{
+    let ok=false;try{ok=localStorage.getItem('itwd-offline')==='1'}catch(e){}
+    const btn=$('dl');btn.style.display='inline-block';
+    if(ok){btn.textContent='词库已保存到本机，断网也能查词';btn.disabled=true}
+    btn.addEventListener('click',downloadAll);
+  }).catch(()=>{});
+}
+
+(async()=>{
+  try{
+    M=await getJSON('morph.json');G=M._gloss||{};T=M._tags||[];
+    PL=Object.keys(M).filter(k=>k.startsWith('p:')).map(k=>k.slice(2)).filter(p=>p.length>=2).sort((a,b)=>b.length-a.length);
+    $('load').textContent='词库已就绪：约 6.5 万词，2.6 万个词有构词步骤（其中 6,300 个为专家标注），29 万个变位形式可还原。';
+    await lookup('imprevedibile',true);$('q').value='';
+  }catch(e){$('load').textContent='词库加载失败，请刷新页面重试。'}
+})();
+}
+</script>
+</body>
+</html>
